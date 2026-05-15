@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WASP Team Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0e;
+    --surface: #111418;
+    --surface2: #181d22;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --accent: #39d98a;
+    --accent2: #2bb870;
+    --red: #e05252;
+    --amber: #e0a832;
+    --text: #f0f2f4;
+    --muted: #7a8694;
+    --muted2: #4a5460;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Barlow', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── CONFIG BANNER ── */
+  #config-banner {
+    background: linear-gradient(90deg, #1a2a1a, #0f1f0f);
+    border-bottom: 1px solid rgba(57,217,138,0.3);
+    padding: 14px 24px;
+    display: flex; align-items: center; gap: 16px;
+    font-size: 13px;
+  }
+  #config-banner .cb-icon { font-size: 20px; }
+  #config-banner .cb-text { flex: 1; color: var(--accent); }
+  #config-banner .cb-text span { color: var(--muted); }
+  #config-banner button {
+    background: var(--accent); color: #000;
+    border: none; border-radius: 6px;
+    padding: 7px 16px; font-size: 13px; font-weight: 600;
+    cursor: pointer; font-family: 'Barlow', sans-serif;
+  }
+  #config-banner.hidden { display: none; }
+
+  /* ── MODAL ── */
+  .modal-bg {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75); z-index: 999;
+    align-items: center; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 28px 32px;
+    width: 500px; max-width: 95vw;
+  }
+  .modal h2 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; margin-bottom: 8px; color: var(--accent);
+  }
+  .modal p { font-size: 13px; color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
+  .modal .step {
+    background: var(--surface2); border-radius: 8px;
+    padding: 14px 16px; margin-bottom: 12px;
+    border-left: 3px solid var(--accent);
+  }
+  .modal .step-title { font-size: 13px; font-weight: 600; color: var(--accent); margin-bottom: 6px; }
+  .modal .step-body { font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .modal .step-body a { color: var(--accent); }
+  .modal .step-body code {
+    background: var(--bg); padding: 2px 6px; border-radius: 4px;
+    font-family: monospace; font-size: 11px; color: #7dd3fc;
+  }
+  .modal-inputs { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+  .modal-inputs input {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 6px; padding: 10px 14px;
+    color: var(--text); font-family: 'Barlow', sans-serif; font-size: 13px;
+    outline: none;
+  }
+  .modal-inputs input:focus { border-color: var(--accent); }
+  .modal-inputs input::placeholder { color: var(--muted2); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 4px; }
+  .modal-actions button {
+    flex: 1; padding: 10px; border-radius: 6px;
+    font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 600;
+    cursor: pointer; border: none;
+  }
+  .btn-modal-ok { background: var(--accent); color: #000; }
+  .btn-modal-skip { background: var(--surface2); color: var(--muted); border: 1px solid var(--border2) !important; }
+
+  /* ── LAYOUT ── */
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 220px; background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 100;
+  }
+  .sidebar-logo { padding: 24px 20px 20px; border-bottom: 1px solid var(--border); }
+  .logo-badge { display: flex; align-items: center; gap: 10px; }
+  .logo-hex {
+    width: 36px; height: 36px; background: var(--accent);
+    border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; font-size: 18px;
+  }
+  .logo-text .name { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 2px; color: var(--accent); }
+  .logo-text .sub { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .nav { padding: 16px 12px; flex: 1; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 6px;
+    font-size: 14px; font-weight: 500; color: var(--muted);
+    cursor: pointer; transition: all 0.15s;
+    margin-bottom: 2px; border: none; background: none; width: 100%; text-align: left;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(57,217,138,0.12); color: var(--accent); }
+  .sidebar-footer { padding: 16px 20px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted2); }
+  .sync-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted2); display: inline-block;
+    margin-right: 6px; transition: background 0.3s;
+  }
+  .sync-dot.live { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  .main { margin-left: 220px; flex: 1; padding: 32px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-header { margin-bottom: 28px; }
+  .page-header h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 32px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .page-header p { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 28px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .stat-value { font-family: 'Barlow Condensed', sans-serif; font-size: 32px; font-weight: 700; }
+  .stat-value.green { color: var(--accent); }
+  .stat-value.amber { color: var(--amber); }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: 12px 20px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 500; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 14px 20px; font-size: 14px; }
+
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: rgba(57,217,138,0.15); border: 1px solid rgba(57,217,138,0.3); display: inline-flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; color: var(--accent); }
+  .member-cell { display: flex; align-items: center; gap: 10px; }
+  .member-info .name { font-weight: 500; font-size: 14px; }
+  .member-info .role { font-size: 12px; color: var(--muted); }
+
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0.5px; }
+  .badge-green { background: rgba(57,217,138,0.15); color: var(--accent); }
+  .badge-amber { background: rgba(224,168,50,0.15); color: var(--amber); }
+  .badge-red { background: rgba(224,82,82,0.15); color: var(--red); }
+  .rank-num { font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 700; color: var(--muted2); }
+  .rank-num.r1 { color: #ffd700; } .rank-num.r2 { color: #c0c0c0; } .rank-num.r3 { color: #cd7f32; }
+
+  .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; margin-bottom: 20px; }
+  .form-card h2 { font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 20px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .form-group input, .form-group select { background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 10px 12px; color: var(--text); font-family: 'Barlow', sans-serif; font-size: 14px; outline: none; transition: border-color 0.15s; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--surface2); }
+
+  .btn { padding: 10px 20px; border-radius: 6px; border: 1px solid var(--border2); background: transparent; color: var(--muted); font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .btn:hover { background: var(--surface2); color: var(--text); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+  .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); color: #000; }
+  .btn-sm { padding: 7px 14px; font-size: 13px; }
+  .btn-danger { color: var(--red); border-color: rgba(224,82,82,0.3); }
+  .btn-danger:hover { background: rgba(224,82,82,0.1); }
+
+  .participant-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .participant-row:last-child { border-bottom: none; }
+  .p-name { font-size: 14px; min-width: 90px; font-weight: 500; }
+  .p-input { width: 70px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 7px 10px; color: var(--text); font-size: 14px; outline: none; text-align: center; }
+  .p-input:focus { border-color: var(--accent); }
+
+  .game-row { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .game-row:last-child { border-bottom: none; }
+  .game-date { font-size: 13px; color: var(--muted); min-width: 90px; }
+  .game-map { font-size: 14px; font-weight: 500; flex: 1; }
+  .game-mode { font-size: 12px; color: var(--muted); }
+  .manage-row { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .manage-row:last-child { border-bottom: none; }
+  .section-title { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 12px; margin-top: 4px; }
+  .empty { padding: 40px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--accent); color: #000; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; opacity: 0; transform: translateY(8px); transition: all 0.2s; pointer-events: none; z-index: 9999; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .loading { padding: 40px; text-align: center; color: var(--muted); font-size: 14px; }
+  .loading-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin: 0 3px; animation: bounce 0.8s infinite; }
+  .loading-dot:nth-child(2) { animation-delay: 0.15s; }
+  .loading-dot:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-8px)} }
+
+  @media (max-width: 900px) {
+    .sidebar { width: 56px; }
+    .sidebar .logo-text, .nav-item span:last-child, .sidebar-footer span:last-child { display: none; }
+    .main { margin-left: 56px; padding: 16px; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- CONFIG BANNER -->
+<div id="config-banner">
+  <span class="cb-icon">⚠️</span>
+  <span class="cb-text">Firebase 설정이 필요합니다. <span>설정 후 팀원들과 실시간 공유가 가능합니다.</span></span>
+  <button onclick="openConfigModal()">Firebase 연결하기</button>
+</div>
+
+<!-- CONFIG MODAL -->
+<div class="modal-bg" id="config-modal">
+  <div class="modal">
+    <h2>🔥 Firebase 연결</h2>
+    <p>Firebase 콘솔에서 아래 값들을 복사해서 붙여넣으세요.<br>설정 후 팀원들과 실시간으로 데이터를 공유할 수 있습니다.</p>
+
+    <div class="step">
+      <div class="step-title">① Firebase 프로젝트 만들기</div>
+      <div class="step-body">
+        <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> 접속 →
+        프로젝트 추가 → 이름: <code>wasp-tracker</code> → 구글 애널리틱스 비활성화 → 프로젝트 만들기
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-title">② Firestore 데이터베이스 활성화</div>
+      <div class="step-body">
+        좌측 메뉴 <code>Firestore Database</code> → 데이터베이스 만들기 →
+        <code>테스트 모드</code> 선택 → 위치: <code>asia-northeast3 (서울)</code> → 완료
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-title">③ 웹 앱 등록 후 설정값 복사</div>
+      <div class="step-body">
+        프로젝트 설정(⚙️) → 일반 탭 → 하단 "내 앱" → 웹 아이콘(<code>&lt;/&gt;</code>) 클릭 →
+        앱 이름 입력 → <code>firebaseConfig</code> 객체 안의 값들을 아래에 입력
+      </div>
+    </div>
+
+    <div class="modal-inputs">
+      <input type="text" id="cfg-apiKey" placeholder="apiKey: AIzaSy...">
+      <input type="text" id="cfg-authDomain" placeholder="authDomain: wasp-tracker.firebaseapp.com">
+      <input type="text" id="cfg-projectId" placeholder="projectId: wasp-tracker">
+      <input type="text" id="cfg-appId" placeholder="appId: 1:123456789:web:abc...">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-modal-skip btn" onclick="closeConfigModal()">나중에</button>
+      <button class="btn-modal-ok" onclick="applyConfig()">연결하기</button>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-badge">
+        <div class="logo-hex">🐝</div>
+        <div class="logo-text">
+          <div class="name">WASP</div>
+          <div class="sub">Team Tracker</div>
+        </div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" onclick="showPage('dashboard', this)"><span>📊</span><span>대시보드</span></button>
+      <button class="nav-item" onclick="showPage('members', this)"><span>👥</span><span>팀원 현황</span></button>
+      <button class="nav-item" onclick="showPage('record', this)"><span>🎮</span><span>게임 기록</span></button>
+      <button class="nav-item" onclick="showPage('manage', this)"><span>⚙️</span><span>팀원 관리</span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="sync-dot" id="sync-dot"></span>
+      <span id="sync-label">오프라인</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- DASHBOARD -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-header"><h1>대시보드</h1><p>WASP 팀 전체 전투 통계</p></div>
+      <div class="stats-grid" id="team-stats"></div>
+      <div class="section-title">팀원 K/D 순위</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th style="width:50px">순위</th><th>팀원</th><th>게임 수</th><th>킬</th><th>데스</th><th>K/D</th><th>게임당 킬</th></tr></thead>
+          <tbody id="ranking-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MEMBERS -->
+    <div id="page-members" class="page">
+      <div class="page-header"><h1>팀원 현황</h1><p>개인별 전투 통계</p></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>팀원</th><th>게임 수</th><th>총 킬</th><th>총 데스</th><th>K/D</th><th>게임당 킬</th><th>게임당 데스</th></tr></thead>
+          <tbody id="members-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RECORD -->
+    <div id="page-record" class="page">
+      <div class="page-header"><h1>게임 기록</h1><p>게임 결과 및 킬/데스 입력</p></div>
+      <div class="form-card">
+        <h2>새 게임 기록</h2>
+        <div class="form-grid">
+          <div class="form-group"><label>날짜</label><input type="date" id="game-date"></div>
+          <div class="form-group"><label>맵 / 장소</label><input type="text" id="game-map" placeholder="예: 인천 CQB 필드"></div>
+          <div class="form-group"><label>게임 결과</label>
+            <select id="game-result"><option value="win">승리</option><option value="loss">패배</option><option value="draw">무승부</option></select>
+          </div>
+          <div class="form-group"><label>게임 모드</label><input type="text" id="game-mode" placeholder="예: 섬멸전, 목표점령"></div>
+        </div>
+        <div class="form-group" style="margin-bottom:16px;">
+          <label>참여 팀원 킬 / 데스 입력</label>
+          <div id="participant-inputs" style="margin-top:8px;"></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveGame()">기록 저장</button>
+      </div>
+      <div class="section-title">게임 기록 목록</div>
+      <div class="table-wrap"><div id="game-log"></div></div>
+    </div>
+
+    <!-- MANAGE -->
+    <div id="page-manage" class="page">
+      <div class="page-header"><h1>팀원 관리</h1><p>팀원 추가 및 삭제</p></div>
+      <div class="form-card">
+        <h2>팀원 추가</h2>
+        <div class="form-grid">
+          <div class="form-group"><label>닉네임 (콜사인)</label><input type="text" id="new-name" placeholder="예: Ghost"></div>
+          <div class="form-group"><label>포지션 / 역할</label><input type="text" id="new-role" placeholder="예: 어썰트, 스나이퍼"></div>
+        </div>
+        <button class="btn btn-primary" onclick="addMember()">팀원 추가</button>
+      </div>
+      <div class="section-title">전체 팀원</div>
+      <div class="table-wrap"><div id="manage-list"></div></div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import {
+  getFirestore, collection, doc,
+  onSnapshot, addDoc, updateDoc, deleteDoc, getDocs, setDoc
+} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+// ── 헬퍼 ──
+const $ = id => document.getElementById(id);
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2400);
+}
+function initials(n) { return (n||'??').slice(0,2).toUpperCase(); }
+function kd(kills, deaths) { return deaths === 0 ? kills.toFixed(2) : (kills / deaths).toFixed(2); }
+function kdClass(v) { return v >= 2 ? 'badge-green' : v >= 1 ? 'badge-amber' : 'badge-red'; }
+function resultBadge(r) {
+  if (r === 'win') return '<span class="badge badge-green">승리</span>';
+  if (r === 'loss') return '<span class="badge badge-red">패배</span>';
+  return '<span class="badge badge-amber">무승부</span>';
+}
+function rankClass(i) { return ['r1','r2','r3'][i] || ''; }
+function setSync(live) {
+  $('sync-dot').className = 'sync-dot' + (live ? ' live' : '');
+  $('sync-label').textContent = live ? '실시간 연결' : '오프라인';
+}
+
+// ── 로컬 상태 (Firebase 없을 때 폴백) ──
+let localData = {
+  members: [
+    { id: 'local1', name: 'Ghost', role: '어썰트', kills: 47, deaths: 18, games: 12 },
+    { id: 'local2', name: 'Viper', role: '스나이퍼', kills: 62, deaths: 22, games: 12 },
+    { id: 'local3', name: 'Hawk', role: '서포트', kills: 31, deaths: 29, games: 10 },
+    { id: 'local4', name: 'Nova', role: '어썰트', kills: 38, deaths: 20, games: 11 },
+    { id: 'local5', name: 'Rex', role: '메딕', kills: 22, deaths: 31, games: 9 },
+  ],
+  games: [
+    { id: 'g1', date: '2026-05-10', map: '인천 CQB 필드', result: 'win', mode: '섬멸전' },
+    { id: 'g2', date: '2026-05-03', map: '경기 아웃도어', result: 'loss', mode: '목표점령' },
+    { id: 'g3', date: '2026-04-26', map: '수원 인도어', result: 'win', mode: '섬멸전' },
+  ]
+};
+try { const s = localStorage.getItem('wasp_local'); if (s) localData = JSON.parse(s); } catch(e){}
+function saveLocal() { try { localStorage.setItem('wasp_local', JSON.stringify(localData)); } catch(e){} }
+
+// ── Firebase 상태 ──
+let db = null;
+let fbMembers = [];
+let fbGames = [];
+let useFirebase = false;
+
+function getMembers() { return useFirebase ? fbMembers : localData.members; }
+function getGames()   { return useFirebase ? fbGames   : localData.games; }
+
+// ── Firebase 초기화 ──
+async function initFirebase(cfg) {
+  try {
+    const app = initializeApp(cfg);
+    db = getFirestore(app);
+
+    // 실시간 팀원 구독
+    onSnapshot(collection(db, 'members'), snap => {
+      fbMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      useFirebase = true;
+      setSync(true);
+      render();
+    });
+    // 실시간 게임 구독
+    onSnapshot(collection(db, 'games'), snap => {
+      fbGames = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+      renderGameLog();
+    });
+
+    $('config-banner').classList.add('hidden');
+    toast('🔥 Firebase 실시간 연결 완료!');
+    return true;
+  } catch(e) {
+    console.error(e);
+    toast('❌ Firebase 연결 실패. 설정값을 확인해 주세요.');
+    return false;
+  }
+}
+
+// ── Config Modal ──
+window.openConfigModal = () => $('config-modal').classList.add('open');
+window.closeConfigModal = () => $('config-modal').classList.remove('open');
+window.applyConfig = async () => {
+  const cfg = {
+    apiKey: $('cfg-apiKey').value.trim(),
+    authDomain: $('cfg-authDomain').value.trim(),
+    projectId: $('cfg-projectId').value.trim(),
+    appId: $('cfg-appId').value.trim(),
+  };
+  if (!cfg.apiKey || !cfg.projectId) { toast('⚠️ apiKey와 projectId는 필수입니다.'); return; }
+  const ok = await initFirebase(cfg);
+  if (ok) {
+    localStorage.setItem('wasp_firebase_cfg', JSON.stringify(cfg));
+    closeConfigModal();
+  }
+};
+
+// 저장된 설정 자동 로드
+const savedCfg = localStorage.getItem('wasp_firebase_cfg');
+if (savedCfg) { try { initFirebase(JSON.parse(savedCfg)); } catch(e){} }
+
+// ── 렌더링 ──
+function render() {
+  renderDashboard();
+  renderMembers();
+}
+
+function renderDashboard() {
+  const members = getMembers();
+  const games = getGames();
+  const wins = games.filter(g => g.result === 'win').length;
+  const tk = members.reduce((a, m) => a + (m.kills||0), 0);
+  const td = members.reduce((a, m) => a + (m.deaths||0), 0);
+  const wr = games.length ? Math.round(wins / games.length * 100) : 0;
+
+  $('team-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-label">총 게임</div><div class="stat-value">${games.length}</div></div>
+    <div class="stat-card"><div class="stat-label">승 / 패 / 무</div><div class="stat-value green">${wins} / ${games.filter(g=>g.result==='loss').length} / ${games.filter(g=>g.result==='draw').length}</div></div>
+    <div class="stat-card"><div class="stat-label">승률</div><div class="stat-value green">${wr}%</div></div>
+    <div class="stat-card"><div class="stat-label">팀 총 킬</div><div class="stat-value amber">${tk}</div></div>
+    <div class="stat-card"><div class="stat-label">팀 K/D</div><div class="stat-value">${td===0?tk.toFixed(2):(tk/td).toFixed(2)}</div></div>
+  `;
+
+  const sorted = [...members].sort((a, b) => parseFloat(kd(b.kills||0, b.deaths||0)) - parseFloat(kd(a.kills||0, a.deaths||0)));
+  $('ranking-body').innerHTML = sorted.map((m, i) => {
+    const kdv = parseFloat(kd(m.kills||0, m.deaths||0));
+    const kpg = (m.games||0) > 0 ? ((m.kills||0) / m.games).toFixed(1) : '0.0';
+    return `<tr>
+      <td><span class="rank-num ${rankClass(i)}">#${i+1}</span></td>
+      <td><div class="member-cell"><div class="avatar">${initials(m.name)}</div><div class="member-info"><div class="name">${m.name}</div><div class="role">${m.role||''}</div></div></div></td>
+      <td>${m.games||0}</td>
+      <td style="color:var(--accent);font-weight:600;">${m.kills||0}</td>
+      <td style="color:var(--red);">${m.deaths||0}</td>
+      <td><span class="badge ${kdClass(kdv)}">${kd(m.kills||0, m.deaths||0)}</span></td>
+      <td style="color:var(--muted);">${kpg}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderMembers() {
+  const el = $('members-body'); if (!el) return;
+  el.innerHTML = getMembers().map(m => {
+    const kdv = parseFloat(kd(m.kills||0, m.deaths||0));
+    const kpg = (m.games||0) > 0 ? ((m.kills||0) / m.games).toFixed(1) : '0.0';
+    const dpg = (m.games||0) > 0 ? ((m.deaths||0) / m.games).toFixed(1) : '0.0';
+    return `<tr>
+      <td><div class="member-cell"><div class="avatar">${initials(m.name)}</div><div class="member-info"><div class="name">${m.name}</div><div class="role">${m.role||''}</div></div></div></td>
+      <td>${m.games||0}</td>
+      <td style="color:var(--accent);font-weight:600;">${m.kills||0}</td>
+      <td style="color:var(--red);">${m.deaths||0}</td>
+      <td><span class="badge ${kdClass(kdv)}">${kd(m.kills||0, m.deaths||0)}</span></td>
+      <td>${kpg}</td>
+      <td style="color:var(--muted);">${dpg}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderGameLog() {
+  const el = $('game-log'); if (!el) return;
+  const games = getGames();
+  if (!games.length) { el.innerHTML = '<div class="empty">기록된 게임이 없습니다.</div>'; return; }
+  const sorted = [...games].sort((a, b) => (b.date||'').localeCompare(a.date||''));
+  el.innerHTML = sorted.map(g => `
+    <div class="game-row">
+      <span class="game-date">${g.date||''}</span>
+      <span class="game-map">${g.map||''}</span>
+      <span class="game-mode">${g.mode||''}</span>
+      ${resultBadge(g.result)}
+      <button class="btn btn-sm btn-danger" onclick="deleteGame('${g.id}')" style="margin-left:auto;">삭제</button>
+    </div>`).join('');
+}
+
+function buildParticipantInputs() {
+  $('participant-inputs').innerHTML = getMembers().map(m => `
+    <div class="participant-row">
+      <div class="avatar" style="width:30px;height:30px;font-size:12px;">${initials(m.name)}</div>
+      <span class="p-name">${m.name}</span>
+      <input type="number" class="p-input" min="0" placeholder="킬" id="k-${m.id}">
+      <span style="font-size:13px;color:var(--muted);">/</span>
+      <input type="number" class="p-input" min="0" placeholder="데스" id="d-${m.id}">
+    </div>`).join('');
+}
+
+// ── 페이지 전환 ──
+window.showPage = (id, btn) => {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  $('page-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'record') { buildParticipantInputs(); renderGameLog(); }
+  if (id === 'manage') renderManage();
+  render();
+};
+
+// ── CRUD ──
+window.saveGame = async () => {
+  const date = $('game-date').value;
+  const map = $('game-map').value.trim();
+  const result = $('game-result').value;
+  const mode = $('game-mode').value.trim();
+  if (!date || !map) { toast('⚠️ 날짜와 장소를 입력해주세요.'); return; }
+
+  const gameData = { date, map, result, mode, createdAt: Date.now() };
+
+  if (useFirebase && db) {
+    await addDoc(collection(db, 'games'), gameData);
+    // 팀원 킬/데스 업데이트
+    for (const m of getMembers()) {
+      const kEl = $(`k-${m.id}`); const dEl = $(`d-${m.id}`);
+      if (kEl && kEl.value !== '') {
+        const ref = doc(db, 'members', m.id);
+        await updateDoc(ref, {
+          kills: (m.kills||0) + (parseInt(kEl.value)||0),
+          deaths: (m.deaths||0) + (parseInt(dEl.value)||0),
+          games: (m.games||0) + 1
+        });
+      }
+    }
+  } else {
+    gameData.id = 'g' + Date.now();
+    localData.games.push(gameData);
+    localData.members.forEach(m => {
+      const kEl = $(`k-${m.id}`); const dEl = $(`d-${m.id}`);
+      if (kEl && kEl.value !== '') {
+        m.kills = (m.kills||0) + (parseInt(kEl.value)||0);
+        m.deaths = (m.deaths||0) + (parseInt(dEl.value)||0);
+        m.games = (m.games||0) + 1;
+      }
+    });
+    saveLocal(); render(); renderGameLog();
+  }
+
+  $('game-map').value = ''; $('game-mode').value = '';
+  buildParticipantInputs();
+  toast('✅ 게임 기록이 저장되었습니다!');
+};
+
+window.deleteGame = async (id) => {
+  if (!confirm('이 게임 기록을 삭제하시겠습니까?')) return;
+  if (useFirebase && db) {
+    await deleteDoc(doc(db, 'games', id));
+  } else {
+    localData.games = localData.games.filter(g => g.id !== id);
+    saveLocal(); renderGameLog(); render();
+  }
+};
+
+window.addMember = async () => {
+  const name = $('new-name').value.trim();
+  const role = $('new-role').value.trim();
+  if (!name) { toast('⚠️ 닉네임을 입력해주세요.'); return; }
+  const memberData = { name, role: role || '팀원', kills: 0, deaths: 0, games: 0 };
+  if (useFirebase && db) {
+    await addDoc(collection(db, 'members'), memberData);
+  } else {
+    memberData.id = 'm' + Date.now();
+    localData.members.push(memberData);
+    saveLocal(); render(); renderManage();
+  }
+  $('new-name').value = ''; $('new-role').value = '';
+  toast('✅ 팀원이 추가되었습니다!');
+};
+
+window.deleteMember = async (id) => {
+  if (!confirm('정말 이 팀원을 삭제하시겠습니까?')) return;
+  if (useFirebase && db) {
+    await deleteDoc(doc(db, 'members', id));
+  } else {
+    localData.members = localData.members.filter(m => m.id !== id);
+    saveLocal(); render(); renderManage();
+  }
+};
+
+function renderManage() {
+  const el = $('manage-list'); if (!el) return;
+  el.innerHTML = getMembers().map(m => `
+    <div class="manage-row">
+      <div class="avatar">${initials(m.name)}</div>
+      <div style="flex:1;">
+        <div style="font-size:15px;font-weight:500;">${m.name}</div>
+        <div style="font-size:12px;color:var(--muted);">${m.role||''} &middot; ${m.games||0}게임 &middot; ${m.kills||0}킬 / ${m.deaths||0}데스</div>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="deleteMember('${m.id}')">삭제</button>
+    </div>`).join('');
+}
+
+// ── 초기화 ──
+$('game-date').value = new Date().toISOString().split('T')[0];
+buildParticipantInputs();
+render();
+</script>
+</body>
+</html>
